@@ -289,12 +289,18 @@ def evaluator(example: QAExample, answer: str) -> JudgeResult:
 
     parsed = _parse_json_response(text)
 
+    # Defensive casting for small models
+    def safe_list(val):
+        if isinstance(val, list): return [str(v) for v in val]
+        if isinstance(val, str) and val: return [val]
+        return []
+
     return JudgeResult(
-        score=int(parsed.get("score", 0)),
-        reason=parsed.get("reason", "Could not parse evaluation"),
-        missing_evidence=parsed.get("missing_evidence", []),
-        spurious_claims=parsed.get("spurious_claims", []),
-        failure_category=parsed.get("failure_category", "wrong_final_answer"),
+        score=int(parsed.get("score", 0)) if str(parsed.get("score", 0)).isdigit() else 0,
+        reason=str(parsed.get("reason", "Could not parse evaluation")),
+        missing_evidence=safe_list(parsed.get("missing_evidence", [])),
+        spurious_claims=safe_list(parsed.get("spurious_claims", [])),
+        failure_category=str(parsed.get("failure_category", "wrong_final_answer")),
     )
 
 
@@ -324,17 +330,18 @@ def reflector(
 
     parsed = _parse_json_response(text)
 
+    # Defensive casting
+    def safe_list(val):
+        if isinstance(val, list): return [str(v) for v in val]
+        if isinstance(val, str) and val: return [val]
+        return []
+
     return ReflectionEntry(
         attempt_id=attempt_id,
-        failure_reason=parsed.get("failure_reason", judge.reason),
-        lesson=parsed.get(
-            "lesson", "Review all context passages carefully."
-        ),
-        next_strategy=parsed.get(
-            "next_strategy",
-            "Re-read each passage and trace the reasoning chain hop by hop.",
-        ),
-        sub_questions=parsed.get("sub_questions", []),
+        failure_reason=str(parsed.get("failure_reason", judge.reason)),
+        lesson=str(parsed.get("lesson", "Review all context passages carefully.")),
+        next_strategy=str(parsed.get("next_strategy", "Re-read each passage and trace the reasoning chain hop by hop.")),
+        sub_questions=safe_list(parsed.get("sub_questions", [])),
     )
 
 
